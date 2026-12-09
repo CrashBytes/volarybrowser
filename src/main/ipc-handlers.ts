@@ -458,13 +458,17 @@ export class IPCHandlers {
       handler: async (_event) => {
         this.logger.info('Vault lock requested');
         
-        const result = this.vaultManager.lock();
-        
-        // Broadcast status change to all windows
-        const status = this.vaultManager.getStatus();
-        this.send('vault:status-changed', status);
-        
-        return result;
+        // A lock the user asks for ends the vault session: close its tabs,
+        // then lock without the full-screen prompt. The status change
+        // reaches the window through the vault's status listener.
+        try {
+          await this.tabManager.resetTabs();
+        } catch (error) {
+          // Tabs from the unlocked session may still be open: lock behind the prompt.
+          this.logger.error('Could not close tabs; locking behind the prompt', error as Error);
+          return this.vaultManager.lock();
+        }
+        return this.vaultManager.endSession();
       },
     });
 

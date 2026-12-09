@@ -486,7 +486,17 @@ class VolaryBrowser {
     this.tabManager.setWindow(mainWindow);
     this.translationManager.setWindow(mainWindow);
     this.downloadManager.initialize(mainWindow);
-    new AppMenu(this.tabManager).build(mainWindow);
+    new AppMenu(this.tabManager, async () => {
+      try {
+        await this.tabManager.resetTabs();
+      } catch (error) {
+        // Tabs from the unlocked session may still be open: lock behind the prompt.
+        this.logger.error('Could not close tabs; locking behind the prompt', error as Error);
+        this.vaultManager.lock();
+        return;
+      }
+      this.vaultManager.endSession();
+    }).build(mainWindow);
     // Always start with a single fresh tab. Auto-restore of the previous
     // session is intentionally disabled: it serially awaited loadURL for
     // every saved tab here, blocking the rest of init (including the vault)

@@ -75,6 +75,11 @@ interface VaultStatusInfo {
    * must hide its content and demand the password before showing it again.
    */
   requiresUnlock: boolean;
+  /**
+   * Set only on the status change from endSession(): the user locked the
+   * vault on purpose and keeps browsing without it.
+   */
+  endedByUser?: boolean;
 }
 
 /**
@@ -281,13 +286,27 @@ export class VaultManager {
    * @returns Result of lock operation
    */
   lock(): VaultResult {
+    return this.lockVault(false);
+  }
+
+  /**
+   * Manual lock ("log out" of the vault). Unlike an automatic lock, the
+   * browser stays usable: the caller closes the tabs from the unlocked
+   * session first, so nothing needs hiding behind the password prompt.
+   */
+  endSession(): VaultResult {
+    this.unlockedThisSession = false;
+    return this.lockVault(true);
+  }
+
+  private lockVault(endedByUser: boolean): VaultResult {
     try {
-      this.logger.info('Locking vault');
+      this.logger.info(endedByUser ? 'Ending vault session' : 'Locking vault');
 
       closeBookmarkStore();
       this.vault.lock();
       this.clearInactivityTimer();
-      this.emitStatusChange();
+      this.emitStatusChange(endedByUser);
 
       this.logger.info('Vault locked successfully');
       return {
@@ -505,8 +524,10 @@ export class VaultManager {
   /**
    * Emit vault status change event
    */
-  private emitStatusChange(): void {
-    const status = this.getStatus();
+  private emitStatusChange(endedByUser = false): void {
+    const status: VaultStatusInfo = endedByUser
+      ? { ...this.getStatus(), endedByUser: true }
+      : this.getStatus();
     for (const listener of this.statusChangeListeners) {
       listener(status);
     }
