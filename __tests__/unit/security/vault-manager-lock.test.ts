@@ -72,6 +72,22 @@ describe('VaultManager session lock', () => {
     expect(vm.getStatus()).toMatchObject({ isUnlocked: true, requiresUnlock: false });
   });
 
+  it('a manual lock ends the session without requiring an unlock', async () => {
+    await vm.initializeVault(PASS);
+    const seen: Array<{ isUnlocked: boolean; requiresUnlock: boolean; endedByUser?: boolean }> = [];
+    vm.onStatusChange((s) => seen.push(s));
+
+    vm.endSession();
+
+    expect(seen.at(-1)).toMatchObject({ isUnlocked: false, requiresUnlock: false, endedByUser: true });
+    expect(vm.getStatus()).toMatchObject({ isUnlocked: false, requiresUnlock: false });
+    expect(vm.getStatus()).not.toHaveProperty('endedByUser');
+    expect(isBookmarkStoreOpen()).toBe(false);
+
+    await vm.unlock(PASS);
+    expect(vm.getStatus().isUnlocked).toBe(true);
+  });
+
   it('reports requiresUnlock to listeners when the screen locks', async () => {
     await vm.initializeVault(PASS);
     const seen: Array<{ isUnlocked: boolean; requiresUnlock: boolean }> = [];

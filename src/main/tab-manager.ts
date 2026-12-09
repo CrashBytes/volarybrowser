@@ -211,6 +211,21 @@ export class TabManager {
   }
 
   /**
+   * Replace every open tab with one blank tab.
+   */
+  async resetTabs(): Promise<void> {
+    const previous = Array.from(this.tabs.keys());
+    // Open the blank tab first: closing the last tab closes the window.
+    const created = await this.createTab({ active: true });
+    if (!created.success) {
+      throw new Error(`Could not open a blank tab: ${created.message}`);
+    }
+    for (const tabId of previous) {
+      await this.closeTab(tabId);
+    }
+  }
+
+  /**
    * Close a tab
    */
   async closeTab(tabId: string): Promise<TabResult> {
@@ -247,8 +262,13 @@ export class TabManager {
       if (last !== undefined) {
         this.switchTab(last);
       } else {
-        // Last tab closed - create a new blank tab
-        await this.createTab({ active: true });
+        // Last tab closed - close the window, like other browsers do.
+        // On macOS the app stays in the Dock; 'activate' reopens a window
+        // with a fresh tab (see attachMainWindow).
+        this.broadcastTabUpdate();
+        if (this.window && !this.window.isDestroyed()) {
+          this.window.close();
+        }
         return { success: true, message: 'Tab closed' };
       }
     }

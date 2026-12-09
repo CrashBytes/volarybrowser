@@ -128,12 +128,14 @@ export const App: React.FC = () => {
     loadAccessibilitySettings();
 
     // Subscribe to events
-    const handleVaultChange = (_event: unknown, status: { isUnlocked: boolean; hasVault: boolean; requiresUnlock?: boolean }) => {
+    const handleVaultChange = (_event: unknown, status: { isUnlocked: boolean; hasVault: boolean; requiresUnlock?: boolean; endedByUser?: boolean }) => {
       setVaultStatus({
         isUnlocked: status.isUnlocked,
         hasVault: status.hasVault,
         requiresUnlock: !!status.requiresUnlock,
         isLoading: false,
+        // A manual lock keeps the browser usable, without the unlock prompt.
+        ...(status.endedByUser ? { skipped: true } : {}),
       });
       // Bookmarks live in the vault: show or hide them with it.
       window.dispatchEvent(new CustomEvent('volary:bookmarks-changed'));

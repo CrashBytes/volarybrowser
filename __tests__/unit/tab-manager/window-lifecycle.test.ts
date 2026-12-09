@@ -100,6 +100,30 @@ describe('TabManager window lifecycle (macOS reactivate)', () => {
     expect(view.webContents.loadURL).toHaveBeenCalledWith('https://google.com');
   });
 
+  it('closing the last tab closes the window instead of opening a blank tab', async () => {
+    const closeSpy = vi.spyOn(win1, 'close');
+    const [only] = tm.getAllTabStates();
+    const result = await tm.closeTab(only.id);
+    expect(result.success).toBe(true);
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    expect(tm.getAllTabStates()).toHaveLength(0);
+  });
+
+  it('closing one of several tabs leaves the window open', async () => {
+    const closeSpy = vi.spyOn(win1, 'close');
+    await tm.createTab({ active: true });
+    await tm.closeTab(tm.getActiveTabId()!);
+    expect(closeSpy).not.toHaveBeenCalled();
+    expect(tm.getAllTabStates()).toHaveLength(1);
+  });
+
+  it('resetTabs still leaves one blank tab and keeps the window open', async () => {
+    const closeSpy = vi.spyOn(win1, 'close');
+    await tm.resetTabs();
+    expect(closeSpy).not.toHaveBeenCalled();
+    expect(tm.getAllTabStates()).toHaveLength(1);
+  });
+
   it('ignores a stale closed event from a window it no longer owns', async () => {
     const win2 = new FakeBrowserWindow();
     tm.setWindow(win2 as any);

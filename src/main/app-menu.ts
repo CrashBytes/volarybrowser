@@ -25,9 +25,12 @@ export class AppMenu {
   private mainWindow: BrowserWindow | null = null;
   private config: MenuConfig = { historyEnabled: true };
 
-  constructor(tabManager: TabManager) {
+  private onLockVault: () => Promise<void>;
+
+  constructor(tabManager: TabManager, onLockVault: () => Promise<void>) {
     this.logger = LoggerFactory.create('AppMenu');
     this.tabManager = tabManager;
+    this.onLockVault = onLockVault;
   }
 
   /**
@@ -344,6 +347,13 @@ export class AppMenu {
           {
             label: 'Saved Media (Vault)',
             click: () => send('open-vault-media'),
+          },
+          {
+            label: 'Lock Vault',
+            accelerator: 'CmdOrCtrl+Alt+L',
+            click: () => {
+              this.onLockVault().catch((error) => this.logger.error('Lock vault failed', error as Error));
+            },
           },
           { type: 'separator' },
           {

@@ -34,6 +34,7 @@ export const AddressBar: React.FC<AddressBarProps> = ({
   const [readerActive, setReaderActive] = useState(false);
   const [darkModeActive, setDarkModeActive] = useState(false);
   const [colorblindLabel, setColorblindLabel] = useState('Off');
+  const vault = useBrowserStore((s) => s.vault);
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
   const translateState = useBrowserStore((s) => (s.activeTabId ? s.translate[s.activeTabId] : undefined));
@@ -322,6 +323,27 @@ export const AddressBar: React.FC<AddressBarProps> = ({
         >
           <EyeIcon />
         </button>
+        {vault.hasVault && !vault.isLoading && (
+          vault.isUnlocked ? (
+            <button
+              className="address-bar__btn"
+              onClick={() => { window.volary.vault.lock().catch(() => {}); }}
+              title="Lock vault (Cmd+Option+L)"
+              aria-label="Lock vault"
+            >
+              <LockIcon size={16} />
+            </button>
+          ) : (
+            <button
+              className="address-bar__btn"
+              onClick={() => window.dispatchEvent(new CustomEvent('volary:request-unlock'))}
+              title="Unlock vault"
+              aria-label="Unlock vault"
+            >
+              <UnlockIcon size={16} />
+            </button>
+          )
+        )}
         <button
           className="address-bar__btn"
           onClick={() => window.dispatchEvent(new CustomEvent('volary:open-settings'))}
