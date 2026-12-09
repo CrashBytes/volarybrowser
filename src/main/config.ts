@@ -131,7 +131,7 @@ class Configuration {
       // In production, this should be even more restrictive
       contentSecurityPolicy: isDevelopment()
         ? "default-src 'self' 'unsafe-inline' 'unsafe-eval'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; img-src 'self' data: blob: https: http://localhost:*; media-src 'self' blob:;"
-        : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:;",
+        : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' http://localhost:11434 http://127.0.0.1:11434; object-src 'none'; base-uri 'none'; frame-ancestors 'none';",
       
       enableRemoteModule: false, // DEPRECATED: Remote module is security vulnerability
       

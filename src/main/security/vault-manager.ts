@@ -30,6 +30,12 @@ import { ILogger } from '../types';
 import { LoggerFactory } from '../utils/logger';
 import { config } from '../config';
 import { MediaVault } from './media-vault';
+import { getDatabase } from '../../../core/storage/database';
+import {
+  openBookmarkStore,
+  closeBookmarkStore,
+  importLegacyBookmarks,
+} from '../../../core/storage/bookmark-store';
 
 /**
  * Vault metadata file structure
@@ -194,6 +200,7 @@ export class VaultManager {
       this.logger.info('Vault initialized successfully');
       this.unlockedThisSession = true;
       await this.encryptLegacyMedia();
+      await this.openBookmarks();
       this.emitStatusChange();
       this.restartIdleWatch();
 
@@ -243,6 +250,7 @@ export class VaultManager {
         this.logger.info('Vault unlocked successfully');
         this.unlockedThisSession = true;
         await this.encryptLegacyMedia();
+        await this.openBookmarks();
         this.emitStatusChange();
         this.restartIdleWatch();
         
@@ -276,6 +284,7 @@ export class VaultManager {
     try {
       this.logger.info('Locking vault');
 
+      closeBookmarkStore();
       this.vault.lock();
       this.clearInactivityTimer();
       this.emitStatusChange();
@@ -532,6 +541,28 @@ export class VaultManager {
       }
     } catch (error) {
       this.logger.error('Legacy media migration failed', error as Error);
+    }
+  }
+
+  /**
+   * Open the bookmark database with the vault-derived key, and move any
+   * bookmarks an older version left in the main database into it.
+   */
+  private async openBookmarks(): Promise<void> {
+    try {
+      const key = await this.vault.exportContextKeyHex('bookmarks');
+      openBookmarkStore(path.join(config.app.vaultPath, 'bookmarks.db'), key);
+    } catch (error) {
+      this.logger.error('Failed to open the bookmark store', error as Error);
+      return;
+    }
+    try {
+      const moved = importLegacyBookmarks(getDatabase());
+      if (moved > 0) {
+        this.logger.info('Moved bookmarks into the vault', { count: moved });
+      }
+    } catch (error) {
+      this.logger.error('Moving legacy bookmarks into the vault failed', error as Error);
     }
   }
 

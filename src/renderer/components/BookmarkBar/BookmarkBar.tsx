@@ -45,6 +45,7 @@ export const BookmarkBar: React.FC<BookmarkBarProps> = ({ onDialogChange, onFold
   const [editDialogUrl, setEditDialogUrl] = useState('');
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
+  const [locked, setLocked] = useState(false);
   const newFolderInputRef = useRef<HTMLInputElement>(null);
   const editInputRef = useRef<HTMLInputElement>(null);
   const folderDropdownRef = useRef<HTMLDivElement>(null);
@@ -126,10 +127,10 @@ export const BookmarkBar: React.FC<BookmarkBarProps> = ({ onDialogChange, onFold
 
   const loadBookmarks = async () => {
     try {
+      // null means the vault is locked: bookmarks live inside it.
       const tree = await window.volary.bookmarks.getTree(1);
-      if (tree?.children) {
-        setBookmarks(tree.children);
-      }
+      setLocked(!tree);
+      setBookmarks(tree?.children ?? []);
     } catch (err) {
       console.error('[BookmarkBar] Failed to load bookmarks:', err);
     }
@@ -495,7 +496,15 @@ export const BookmarkBar: React.FC<BookmarkBarProps> = ({ onDialogChange, onFold
       onDragOver={handleBarDragOver}
       onDrop={handleBarDrop}
     >
-      {bookmarks.length === 0 && !showNewFolderInput ? (
+      {locked ? (
+        <button
+          type="button"
+          className="bookmark-bar__empty bookmark-bar__locked"
+          onClick={() => window.dispatchEvent(new CustomEvent('volary:request-unlock'))}
+        >
+          🔒 Bookmarks are in your vault. Unlock to see them
+        </button>
+      ) : bookmarks.length === 0 && !showNewFolderInput ? (
         <span
           className="bookmark-bar__empty"
           onContextMenu={(e) => handleContextMenu(e, null)}

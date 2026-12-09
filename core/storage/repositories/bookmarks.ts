@@ -4,10 +4,13 @@
  * Tree-structured bookmarks with folders and items.
  * Root folders: "Bookmarks Bar" (id=1), "Other Bookmarks" (id=2)
  *
+ * Reads and writes go to the vault-bound bookmark store, so every function
+ * throws BookmarksLockedError while the vault is locked.
+ *
  * @module core/storage/repositories/bookmarks
  */
 
-import { getDatabase } from '../database';
+import { getBookmarkDatabase } from '../bookmark-store';
 
 export interface Bookmark {
   id: number;
@@ -46,7 +49,7 @@ function rowToBookmark(row: BookmarkRow): Bookmark {
  * Create a new bookmark
  */
 export function createBookmark(parentId: number, title: string, url: string | null, isFolder = false): number {
-  const db = getDatabase();
+  const db = getBookmarkDatabase();
 
   // Idempotency: for URL bookmarks, return the existing row if the same URL is
   // already bookmarked. Prevents duplicates when the same toggle fires from
@@ -73,7 +76,7 @@ export function createBookmark(parentId: number, title: string, url: string | nu
  * Delete a bookmark or folder (cascading)
  */
 export function deleteBookmark(id: number): void {
-  const db = getDatabase();
+  const db = getBookmarkDatabase();
   // Don't allow deleting root folders
   if (id <= 2) return;
   db.prepare('DELETE FROM bookmarks WHERE id = ?').run(id);
@@ -83,7 +86,7 @@ export function deleteBookmark(id: number): void {
  * Update bookmark title and/or URL
  */
 export function updateBookmark(id: number, title?: string, url?: string): void {
-  const db = getDatabase();
+  const db = getBookmarkDatabase();
   if (title !== undefined && url !== undefined) {
     db.prepare('UPDATE bookmarks SET title = ?, url = ? WHERE id = ?').run(title, url, id);
   } else if (title !== undefined) {
@@ -97,7 +100,7 @@ export function updateBookmark(id: number, title?: string, url?: string): void {
  * Move a bookmark to a new parent and position
  */
 export function moveBookmark(id: number, newParentId: number, newPosition: number): void {
-  const db = getDatabase();
+  const db = getBookmarkDatabase();
   // Root folders stay put.
   if (id <= 2) return;
 
@@ -145,7 +148,7 @@ export function moveBookmark(id: number, newParentId: number, newPosition: numbe
  * Get children of a folder
  */
 export function getChildren(parentId: number): Bookmark[] {
-  const db = getDatabase();
+  const db = getBookmarkDatabase();
   const rows = db.prepare(
     'SELECT * FROM bookmarks WHERE parent_id = ? ORDER BY position'
   ).all(parentId) as BookmarkRow[];
@@ -156,7 +159,7 @@ export function getChildren(parentId: number): Bookmark[] {
  * Get full bookmark tree from a root folder
  */
 export function getBookmarkTree(rootId: number): Bookmark | null {
-  const db = getDatabase();
+  const db = getBookmarkDatabase();
   const rootRow = db.prepare('SELECT * FROM bookmarks WHERE id = ?').get(rootId) as BookmarkRow | undefined;
   if (!rootRow) return null;
 
@@ -165,7 +168,7 @@ export function getBookmarkTree(rootId: number): Bookmark | null {
   return root;
 }
 
-function buildChildren(db: ReturnType<typeof getDatabase>, parentId: number): Bookmark[] {
+function buildChildren(db: ReturnType<typeof getBookmarkDatabase>, parentId: number): Bookmark[] {
   const rows = db.prepare(
     'SELECT * FROM bookmarks WHERE parent_id = ? ORDER BY position'
   ).all(parentId) as BookmarkRow[];
@@ -183,7 +186,7 @@ function buildChildren(db: ReturnType<typeof getDatabase>, parentId: number): Bo
  * Check if a URL is bookmarked
  */
 export function isBookmarked(url: string): Bookmark | null {
-  const db = getDatabase();
+  const db = getBookmarkDatabase();
   const row = db.prepare(
     'SELECT * FROM bookmarks WHERE url = ? LIMIT 1'
   ).get(url) as BookmarkRow | undefined;
@@ -194,7 +197,7 @@ export function isBookmarked(url: string): Bookmark | null {
  * Search bookmarks by title or URL
  */
 export function searchBookmarks(query: string, limit = 50): Bookmark[] {
-  const db = getDatabase();
+  const db = getBookmarkDatabase();
   const pattern = `%${query}%`;
   const rows = db.prepare(`
     SELECT * FROM bookmarks

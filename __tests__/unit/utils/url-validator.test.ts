@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateAndNormalizeUrl, isSecureUrl, getDisplayUrl } from '../../../src/main/utils/url-validator';
+import { validateAndNormalizeUrl, isSecureUrl, getDisplayUrl, isSafeWebUrl } from '../../../src/main/utils/url-validator';
 
 describe('validateAndNormalizeUrl', () => {
   it('should pass through empty input as about:blank', () => {
@@ -93,5 +93,27 @@ describe('getDisplayUrl', () => {
 
   it('should return empty for about:blank', () => {
     expect(getDisplayUrl('about:blank')).toBe('');
+  });
+});
+
+describe('isSafeWebUrl', () => {
+  it('allows http and https', () => {
+    expect(isSafeWebUrl('https://example.com/a')).toBe(true);
+    expect(isSafeWebUrl('http://example.com')).toBe(true);
+  });
+
+  it('rejects schemes a page must not open through the main process', () => {
+    for (const url of [
+      'chrome://kill',
+      'chrome://hang',
+      'devtools://devtools/bundled/inspector.html',
+      'file:///etc/passwd',
+      'data:text/html,<script>alert(1)</script>',
+      'javascript:alert(1)',
+      'blob:https://example.com/uuid',
+      'not a url',
+    ]) {
+      expect(isSafeWebUrl(url), url).toBe(false);
+    }
   });
 });

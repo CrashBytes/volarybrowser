@@ -34,6 +34,8 @@ vi.mock('../../../src/main/utils/logger', () => {
 });
 
 import { VaultManager } from '../../../src/main/security/vault-manager';
+import { isBookmarkStoreOpen } from '../../../core/storage/bookmark-store';
+import { createBookmark, isBookmarked } from '../../../core/storage/repositories/bookmarks';
 
 const PASS = 'my-secure-passphrase-123';
 const MINUTE = 60 * 1000;
@@ -100,5 +102,20 @@ describe('VaultManager session lock', () => {
     vi.advanceTimersByTime(MINUTE);
 
     expect(vm.getStatus()).toMatchObject({ isUnlocked: false, requiresUnlock: true });
+  });
+
+  it('opens bookmarks only while the vault is unlocked', async () => {
+    expect(isBookmarkStoreOpen()).toBe(false);
+
+    await vm.initializeVault(PASS);
+    expect(isBookmarkStoreOpen()).toBe(true);
+    createBookmark(1, 'Private', 'https://private.example');
+
+    vm.lock();
+    expect(isBookmarkStoreOpen()).toBe(false);
+    expect(() => isBookmarked('https://private.example')).toThrow();
+
+    expect((await vm.unlock(PASS)).success).toBe(true);
+    expect(isBookmarked('https://private.example')?.title).toBe('Private');
   });
 });
