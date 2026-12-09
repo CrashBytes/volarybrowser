@@ -17,7 +17,7 @@ import { BrowserView, BrowserWindow } from 'electron';
 import { randomUUID } from 'crypto';
 import { TabState, TabCreateOptions, TabResult, TabUpdateEvent, ILogger } from './types';
 import { LoggerFactory } from './utils/logger';
-import { validateAndNormalizeUrl } from './utils/url-validator';
+import { validateAndNormalizeUrl, isSafeWebUrl } from './utils/url-validator';
 import { getSetting } from '../../core/storage/repositories/settings';
 import { attachContextMenu } from './context-menu';
 import type { ContentScriptInjector } from './extensions/content-script-injector';
@@ -675,7 +675,11 @@ export class TabManager {
 
     // Open target="_blank" links as new tabs
     wc.setWindowOpenHandler(({ url }) => {
-      this.createTab({ url, active: true });
+      if (isSafeWebUrl(url)) {
+        this.createTab({ url, active: true });
+      } else {
+        this.logger.warn('Blocked page-initiated window with non-web URL', { tabId });
+      }
       return { action: 'deny' };
     });
   }

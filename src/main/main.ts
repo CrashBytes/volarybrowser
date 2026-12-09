@@ -99,6 +99,12 @@ class VolaryBrowser {
       });
     }
 
+    // A custom profile folder must be set before config reads userData,
+    // or the database, vault and logs still land in the default profile.
+    if (process.env.VOLARY_USER_DATA_PATH) {
+      app.setPath('userData', process.env.VOLARY_USER_DATA_PATH);
+    }
+
     // Initialize configuration system FIRST (required by all subsystems)
     config.initialize();
     
@@ -186,9 +192,7 @@ class VolaryBrowser {
     // Set application name (used in window titles, notifications)
     app.setName(config.app.appName);
 
-    // Set user data path (for consistent data location)
     if (process.env.VOLARY_USER_DATA_PATH) {
-      app.setPath('userData', process.env.VOLARY_USER_DATA_PATH);
       this.logger.info('Custom user data path set', {
         path: process.env.VOLARY_USER_DATA_PATH,
       });
@@ -281,6 +285,19 @@ class VolaryBrowser {
     powerMonitor.on('unlock-screen', () => {
       this.logger.info('Screen unlocked — resuming tab views');
       this.tabManager.resumeAllViews();
+    });
+
+    // Hardening for every webContents (UI window, tabs, anything created
+    // later): no <webview> embedding and no Web Bluetooth device picker.
+    app.on('web-contents-created', (_event, contents) => {
+      contents.on('will-attach-webview', (event) => {
+        event.preventDefault();
+        this.logger.warn('Blocked <webview> attach');
+      });
+      contents.on('select-bluetooth-device', (event, _devices, callback) => {
+        event.preventDefault();
+        callback('');
+      });
     });
 
     // Child process crash - log for diagnostics

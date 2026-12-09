@@ -53,7 +53,7 @@ export class ContentScriptInjector {
     // Inject CSS files
     for (const cssFile of config.css || []) {
       try {
-        const cssPath = path.join(extension.path, cssFile);
+        const cssPath = resolveInside(extension.path, cssFile);
         const css = await fs.readFile(cssPath, 'utf-8');
         await webContents.insertCSS(css);
         this.logger.debug('Injected CSS', { extension: extension.manifest.name, file: cssFile });
@@ -68,7 +68,7 @@ export class ContentScriptInjector {
     // Inject JS files
     for (const jsFile of config.js || []) {
       try {
-        const jsPath = path.join(extension.path, jsFile);
+        const jsPath = resolveInside(extension.path, jsFile);
         const js = await fs.readFile(jsPath, 'utf-8');
         await webContents.executeJavaScript(js);
         this.logger.debug('Injected JS', { extension: extension.manifest.name, file: jsFile });
@@ -98,21 +98,62 @@ export class ContentScriptInjector {
 
   /**
    * Match a URL against a Chrome extension match pattern
+   * (https://developer.chrome.com/docs/extensions/develop/concepts/match-patterns).
    *
    * Patterns: <all_urls>, *://*.example.com/*, https://example.com/*
+   *
+   * Scheme, host and path are matched separately, so a host wildcard cannot
+   * spill into the path or query (`*.example.com` must not match
+   * `https://evil.test/?.example.com`).
    */
   private urlMatchesPattern(url: string, pattern: string): boolean {
-    if (pattern === '<all_urls>') return true;
+    return urlMatchesPattern(url, pattern);
+  }
+}
 
-    try {
-      // Convert Chrome match pattern to regex
-      const escaped = pattern
-        .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-        .replace(/\\\*/g, '.*');
-      const regex = new RegExp(`^${escaped}$`);
-      return regex.test(url);
-    } catch {
+const WEB_SCHEMES = new Set(['http', 'https']);
+
+export function urlMatchesPattern(url: string, pattern: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  const scheme = parsed.protocol.slice(0, -1);
+  if (!WEB_SCHEMES.has(scheme)) return false;
+
+  if (pattern === '<all_urls>') return true;
+
+  const m = /^(\*|https?):\/\/(\*|(?:\*\.)?[^/*]+)(\/.*)$/.exec(pattern);
+  if (!m) return false;
+  const [, patScheme, patHost, patPath] = m as unknown as [string, string, string, string];
+
+  if (patScheme !== '*' && patScheme !== scheme) return false;
+
+  const host = parsed.hostname.toLowerCase();
+  if (patHost !== '*') {
+    if (patHost.startsWith('*.')) {
+      const base = patHost.slice(2).toLowerCase();
+      if (host !== base && !host.endsWith(`.${base}`)) return false;
+    } else if (host !== patHost.toLowerCase()) {
       return false;
     }
   }
+
+  const pathRegex = new RegExp(
+    '^' + patPath.split('*').map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$',
+  );
+  return pathRegex.test(parsed.pathname + parsed.search);
+}
+
+/** Resolve a manifest-relative file, refusing paths that leave the extension. */
+function resolveInside(root: string, file: string): string {
+  const base = path.resolve(root);
+  const full = path.resolve(base, file);
+  const rel = path.relative(base, full);
+  if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) {
+    throw new Error(`Content script path escapes the extension: ${file}`);
+  }
+  return full;
 }

@@ -64,13 +64,19 @@ export const AddressBar: React.FC<AddressBarProps> = ({
 
   // Check bookmark status when URL changes
   useEffect(() => {
-    if (url && window.volary?.bookmarks) {
-      window.volary.bookmarks.isBookmarked(url).then((result: unknown) => {
-        setIsBookmarked(!!result);
-      }).catch(() => setIsBookmarked(false));
-    } else {
-      setIsBookmarked(false);
-    }
+    const check = () => {
+      if (url && window.volary?.bookmarks) {
+        window.volary.bookmarks.isBookmarked(url).then((result: unknown) => {
+          setIsBookmarked(!!result);
+        }).catch(() => setIsBookmarked(false));
+      } else {
+        setIsBookmarked(false);
+      }
+    };
+    check();
+    // Also re-check after edits elsewhere and when the vault locks/unlocks.
+    window.addEventListener('volary:bookmarks-changed', check);
+    return () => window.removeEventListener('volary:bookmarks-changed', check);
   }, [url]);
 
   const toggleBookmark = useCallback(async () => {

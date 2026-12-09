@@ -25,6 +25,7 @@ import {
 } from './types';
 import { LoggerFactory } from './utils/logger';
 import { config } from './config';
+import { isTrustedUiUrl } from './utils/trusted-ui';
 import {
   saveWindowState as dbSaveWindowState,
   loadWindowState as dbLoadWindowState,
@@ -234,19 +235,19 @@ export class WindowManager implements IWindowManager {
 
     // Prevent navigation away from application
     // Security: Prevents phishing attacks via window.location manipulation
+    // Only the app's own page may load in the chrome window: it holds the
+    // preload bridge to every IPC handler (vault, extensions, settings).
+    // Any other file:// URL counts too: dropping an HTML file on the window
+    // would otherwise navigate to it and hand it that bridge.
     window.webContents.on('will-navigate', (event, url) => {
-      const allowedOrigins = config.security.allowedOrigins;
-
-      // Allow file:// protocol (production loads from local files)
-      try {
-        const urlObj = new URL(url);
-        if (urlObj.protocol === 'file:') return;
-        if (allowedOrigins.length > 0 && !allowedOrigins.includes(urlObj.origin)) {
-          this.logger.warn('Blocked navigation to unauthorized origin', { url });
-          event.preventDefault();
-        }
-      } catch {
-        // Malformed URL — block it
+      if (!isTrustedUiUrl(url)) {
+        this.logger.warn('Blocked navigation of the browser UI window', { url });
+        event.preventDefault();
+      }
+    });
+    window.webContents.on('will-redirect', (event, url) => {
+      if (!isTrustedUiUrl(url)) {
+        this.logger.warn('Blocked redirect of the browser UI window', { url });
         event.preventDefault();
       }
     });

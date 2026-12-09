@@ -67,6 +67,20 @@
   flex: 1;
 }
 
+.bookmark-bar__locked {
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.bookmark-bar__locked:hover {
+  color: var(--color-text-secondary, #999);
+  text-decoration: underline;
+}
+
 /* Inline edit / new folder input */
 .bookmark-bar__edit-form {
   display: flex;

@@ -130,6 +130,23 @@ function isLocalUrl(url: string): boolean {
 }
 
 /**
+ * Whether a URL supplied by web content (window.open, or a link or image src
+ * picked from the context menu) may be opened in a new tab. Only http(s)
+ * qualifies: loadURL from the main process skips Chromium's renderer-side
+ * checks, so a page could otherwise open chrome:// debug URLs (which can
+ * hang or crash the browser), devtools:, data: or file: URLs it could never
+ * navigate to itself.
+ */
+export function isSafeWebUrl(url: string): boolean {
+  try {
+    const { protocol } = new URL(url);
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Check if a URL is using HTTPS
  */
 export function isSecureUrl(url: string): boolean {

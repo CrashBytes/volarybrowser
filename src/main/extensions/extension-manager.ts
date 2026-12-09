@@ -158,11 +158,17 @@ export class ExtensionManager {
     this.permissionManager.revokePermissions(id);
     this.extensions.delete(id);
 
-    // Delete extension directory
-    try {
-      await fs.rm(ext.path, { recursive: true, force: true });
-    } catch (error) {
-      this.logger.error('Failed to delete extension directory', error as Error);
+    // Delete the extension's files only if they live in our extensions
+    // directory. An extension loaded from elsewhere (extension:load takes any
+    // path) is the user's own folder: removing the extension must not delete it.
+    if (isInsideDir(this.extensionsDir, ext.path)) {
+      try {
+        await fs.rm(ext.path, { recursive: true, force: true });
+      } catch (error) {
+        this.logger.error('Failed to delete extension directory', error as Error);
+      }
+    } else {
+      this.logger.info('Extension lives outside the extensions directory; files kept', { id });
     }
 
     this.logger.info('Extension removed', { id, name: ext.manifest.name });
@@ -200,4 +206,10 @@ export class ExtensionManager {
     }
     this.extensions.clear();
   }
+}
+
+/** True when `child` is strictly inside `parent` (after resolving `..`). */
+function isInsideDir(parent: string, child: string): boolean {
+  const rel = path.relative(path.resolve(parent), path.resolve(child));
+  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
 }

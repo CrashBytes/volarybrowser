@@ -135,6 +135,8 @@ export const App: React.FC = () => {
         requiresUnlock: !!status.requiresUnlock,
         isLoading: false,
       });
+      // Bookmarks live in the vault: show or hide them with it.
+      window.dispatchEvent(new CustomEvent('volary:bookmarks-changed'));
     };
     const handleTabUpdate = (_event: unknown, data: { tabs: typeof tabs; activeTabId: string | null }) => {
       setTabs(data.tabs, data.activeTabId);
@@ -178,6 +180,7 @@ export const App: React.FC = () => {
     const handleRequestUnlock = () => setVaultStatus({ skipped: false });
     window.volary.on('open-vault-media', handleOpenVaultMedia);
     window.volary.on('vault:request-unlock', handleRequestUnlock);
+    window.addEventListener('volary:request-unlock', handleRequestUnlock);
     const handleOpenBookmarkManager = () => setBookmarkManagerOpen(true);
     window.addEventListener('volary:open-bookmark-manager', handleOpenBookmarkManager);
     window.volary.on('open-bookmark-manager', handleOpenBookmarkManager);
@@ -210,6 +213,7 @@ export const App: React.FC = () => {
       window.removeEventListener('volary:open-settings', handleOpenSettingsDOM);
       window.volary.off('open-vault-media', handleOpenVaultMedia);
       window.volary.off('vault:request-unlock', handleRequestUnlock);
+      window.removeEventListener('volary:request-unlock', handleRequestUnlock);
       window.removeEventListener('volary:open-bookmark-manager', handleOpenBookmarkManager);
       window.volary.off('open-bookmark-manager', handleOpenBookmarkManager);
     };

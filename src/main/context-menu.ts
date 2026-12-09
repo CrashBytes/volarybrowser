@@ -11,6 +11,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { TabManager } from './tab-manager';
 import { LoggerFactory } from './utils/logger';
+import { isSafeWebUrl } from './utils/url-validator';
 import { isTranslatableUrl } from './translation/language';
 import { MediaVault, MediaKind, VaultLockedError, guessMedia } from './security/media-vault';
 import { mediaSniffer } from './media/media-sniffer';
@@ -107,7 +108,20 @@ async function probeMediaAt(view: BrowserView, x: number, y: number): Promise<{ 
   }
 }
 
+/**
+ * Media URLs come from the page, so the main process only fetches web and
+ * inline data: URLs. net.fetch also reads file: URLs, which would let a page
+ * point an <img> at a local file and have it copied when the user saves it.
+ */
+function assertFetchableMediaUrl(url: string): void {
+  const { protocol } = new URL(url);
+  if (protocol !== 'http:' && protocol !== 'https:' && protocol !== 'data:') {
+    throw new Error(`Refusing to fetch ${protocol} media URL`);
+  }
+}
+
 async function download(url: string, type: MediaKind): Promise<Downloaded> {
+  assertFetchableMediaUrl(url);
   let filename = decodeURIComponent(path.basename(new URL(url).pathname)) || `${type}-${Date.now()}`;
 
   const response = await net.fetch(url);
@@ -275,10 +289,12 @@ export function attachContextMenu(view: BrowserView, tabManager: TabManager): vo
 
     // Link context
     if (params.linkURL) {
-      menu.append(new MenuItem({
-        label: 'Open Link in New Tab',
-        click: () => tabManager.createTab({ url: params.linkURL, active: true }),
-      }));
+      if (isSafeWebUrl(params.linkURL)) {
+        menu.append(new MenuItem({
+          label: 'Open Link in New Tab',
+          click: () => tabManager.createTab({ url: params.linkURL, active: true }),
+        }));
+      }
       menu.append(new MenuItem({
         label: 'Copy Link Address',
         click: () => clipboard.writeText(params.linkURL),
@@ -289,10 +305,12 @@ export function attachContextMenu(view: BrowserView, tabManager: TabManager): vo
     // Image context
     if (image) {
       const src = image.src;
-      menu.append(new MenuItem({
-        label: 'Open Image in New Tab',
-        click: () => tabManager.createTab({ url: src, active: true }),
-      }));
+      if (isSafeWebUrl(src)) {
+        menu.append(new MenuItem({
+          label: 'Open Image in New Tab',
+          click: () => tabManager.createTab({ url: src, active: true }),
+        }));
+      }
       menu.append(new MenuItem({
         label: 'Copy Image Address',
         click: () => clipboard.writeText(src),
@@ -313,6 +331,7 @@ export function attachContextMenu(view: BrowserView, tabManager: TabManager): vo
           });
           if (!result.canceled && result.filePath) {
             try {
+              assertFetchableMediaUrl(src);
               const response = await fetch(src);
               const buffer = Buffer.from(await response.arrayBuffer());
               await fs.writeFile(result.filePath, buffer);

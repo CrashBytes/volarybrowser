@@ -9,6 +9,7 @@
  * @module privacy/header-privacy
  */
 
+import { isTrustedUiUrl } from '../utils/trusted-ui';
 import { session } from 'electron';
 import { getSetting } from '../../../core/storage/repositories/settings';
 import { LoggerFactory } from '../utils/logger';
@@ -57,8 +58,10 @@ export class HeaderPrivacy {
    */
   private installResponseFilter(): void {
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-      const isOurUI = details.url.startsWith('file://') ||
-        details.url.startsWith('http://localhost');
+      // Only the browser's own page is "our UI". Matching any file:// or
+      // http://localhost URL also skipped third-party cookie blocking for,
+      // and overwrote the CSP of, local web apps opened in a tab.
+      const isOurUI = isTrustedUiUrl(details.url);
 
       if (isOurUI) {
         // In development, skip CSP header injection — the HTML meta tag handles it

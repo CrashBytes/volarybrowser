@@ -2,7 +2,9 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
+import { randomBytes } from 'crypto';
 import { initDatabase, closeDatabase } from '../../../core/storage/database';
+import { openBookmarkStore, closeBookmarkStore } from '../../../core/storage/bookmark-store';
 import {
   createBookmark, deleteBookmark, updateBookmark, moveBookmark,
   getChildren, getBookmarkTree, isBookmarked, searchBookmarks,
@@ -14,9 +16,11 @@ describe('Bookmarks Repository', () => {
   beforeEach(() => {
     tempDir = mkdtempSync(path.join(tmpdir(), 'volary-test-'));
     initDatabase(tempDir);
+    openBookmarkStore(path.join(tempDir, 'bookmarks.db'), randomBytes(32).toString('hex'));
   });
 
   afterEach(() => {
+    closeBookmarkStore();
     closeDatabase();
     rmSync(tempDir, { recursive: true, force: true });
   });

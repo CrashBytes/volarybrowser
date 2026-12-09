@@ -365,6 +365,15 @@ export class Vault {
   }
 
   /**
+   * Hex of the HKDF key for `context`, for stores that hold their own
+   * encryption (the bookmark SQLCipher database). Vault must be unlocked.
+   */
+  async exportContextKeyHex(context: string): Promise<string> {
+    this.ensureUnlocked();
+    return Buffer.from(await this.getDerivedKey(`store.${context}`)).toString('hex');
+  }
+
+  /**
    * Derive context-specific key from master key using HKDF
    * 
    * Design Pattern: Domain Separation

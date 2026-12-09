@@ -22,6 +22,7 @@
  */
 
 import { ipcMain, BrowserWindow, IpcMainInvokeEvent, dialog } from 'electron';
+import { isTrustedUiUrl } from './utils/trusted-ui';
 import { IPCChannel, ILogger } from './types';
 import { LoggerFactory } from './utils/logger';
 import { WindowManager } from './window-manager';
@@ -64,6 +65,7 @@ import {
   createBookmark, deleteBookmark, updateBookmark, moveBookmark,
   getBookmarkTree, getChildren, isBookmarked, searchBookmarks,
 } from '../../core/storage/repositories/bookmarks';
+import { isBookmarkStoreOpen, BookmarksLockedError } from '../../core/storage/bookmark-store';
 import { getSetting, setSetting, getAllSettings } from '../../core/storage/repositories/settings';
 import { saveSession, listSessions, getSession, deleteSession } from '../../core/storage/repositories/sessions';
 import { ExtensionManager } from './extensions/extension-manager';
@@ -240,6 +242,16 @@ export class IPCHandlers {
       const startTime = Date.now();
       
       try {
+        // Sender check: only the browser's own UI page, in its top frame,
+        // may call into the main process.
+        if (!this.isTrustedSender(event)) {
+          this.logger.warn('Rejected IPC from untrusted sender', {
+            channel,
+            senderId: event.sender.id,
+          });
+          throw new Error('Unauthorized IPC sender');
+        }
+
         // Rate limit check
         if (rateLimit && !this.checkRateLimit(event, channel, rateLimit)) {
           this.logger.warn('Rate limit exceeded', {
@@ -251,7 +263,8 @@ export class IPCHandlers {
 
         // Payload validation
         if (validator && !validator(payload)) {
-          this.logger.warn('Invalid payload', { channel, payload });
+          // The payload is not logged: it may hold a vault password.
+          this.logger.warn('Invalid payload', { channel });
           throw new Error('Invalid payload structure');
         }
 
@@ -278,6 +291,17 @@ export class IPCHandlers {
     this.handlers.set(channel, registration as unknown as HandlerRegistration);
 
     this.logger.debug('Registered IPC handler', { channel });
+  }
+
+  /**
+   * Whether an IPC call comes from the browser UI's top frame. Tab
+   * BrowserViews get no preload, so this is defense in depth: it keeps the
+   * bridge closed even if some other page ever ends up holding it.
+   */
+  private isTrustedSender(event: IpcMainInvokeEvent): boolean {
+    const frame = event.senderFrame;
+    if (!frame || frame.parent !== null) return false;
+    return isTrustedUiUrl(frame.url);
   }
 
   /**
@@ -601,12 +625,23 @@ export class IPCHandlers {
 
   // -- Bookmarks --
 
+  /**
+   * Bookmarks live in the vault. While it is locked, reads come back empty
+   * and a write asks the UI for the vault password and then fails.
+   */
+  private bookmarkWrite<T>(write: () => T): T {
+    if (!isBookmarkStoreOpen()) {
+      this.send('vault:request-unlock', null);
+      throw new BookmarksLockedError();
+    }
+    return write();
+  }
+
   private registerBookmarkHandlers(): void {
     this.register({
       channel: IPCChannel.BOOKMARK_CREATE,
       handler: async (_event, payload: { parentId: number; title: string; url: string | null; isFolder?: boolean }) => {
-        this.logger.info('Bookmark create called', { parentId: payload.parentId, title: payload.title, url: payload.url });
-        const id = createBookmark(payload.parentId, payload.title, payload.url, payload.isFolder);
+        const id = this.bookmarkWrite(() => createBookmark(payload.parentId, payload.title, payload.url, payload.isFolder));
         this.logger.info('Bookmark created', { id });
         return { success: true, id };
       },
@@ -616,7 +651,7 @@ export class IPCHandlers {
     this.register({
       channel: IPCChannel.BOOKMARK_DELETE,
       handler: async (_event, payload: { id: number }) => {
-        deleteBookmark(payload.id);
+        this.bookmarkWrite(() => deleteBookmark(payload.id));
         return { success: true };
       },
       validator: zodValidator(bookmarkDeleteSchema),
@@ -625,7 +660,7 @@ export class IPCHandlers {
     this.register({
       channel: IPCChannel.BOOKMARK_UPDATE,
       handler: async (_event, payload: { id: number; title?: string; url?: string }) => {
-        updateBookmark(payload.id, payload.title, payload.url);
+        this.bookmarkWrite(() => updateBookmark(payload.id, payload.title, payload.url));
         return { success: true };
       },
       validator: zodValidator(bookmarkUpdateSchema),
@@ -634,7 +669,7 @@ export class IPCHandlers {
     this.register({
       channel: IPCChannel.BOOKMARK_MOVE,
       handler: async (_event, payload: { id: number; newParentId: number; newPosition: number }) => {
-        moveBookmark(payload.id, payload.newParentId, payload.newPosition);
+        this.bookmarkWrite(() => moveBookmark(payload.id, payload.newParentId, payload.newPosition));
         return { success: true };
       },
       validator: zodValidator(bookmarkMoveSchema),
@@ -643,7 +678,7 @@ export class IPCHandlers {
     this.register({
       channel: IPCChannel.BOOKMARK_GET_TREE,
       handler: async (_event, payload: { rootId: number }) => {
-        return getBookmarkTree(payload.rootId);
+        return isBookmarkStoreOpen() ? getBookmarkTree(payload.rootId) : null;
       },
       validator: zodValidator(bookmarkGetTreeSchema),
     });
@@ -651,7 +686,7 @@ export class IPCHandlers {
     this.register({
       channel: IPCChannel.BOOKMARK_GET_CHILDREN,
       handler: async (_event, payload: { parentId: number }) => {
-        return getChildren(payload.parentId);
+        return isBookmarkStoreOpen() ? getChildren(payload.parentId) : [];
       },
       validator: zodValidator(bookmarkGetChildrenSchema),
     });
@@ -659,7 +694,7 @@ export class IPCHandlers {
     this.register({
       channel: IPCChannel.BOOKMARK_IS_BOOKMARKED,
       handler: async (_event, payload: { url: string }) => {
-        return isBookmarked(payload.url);
+        return isBookmarkStoreOpen() ? isBookmarked(payload.url) : null;
       },
       validator: zodValidator(bookmarkIsBookmarkedSchema),
     });
@@ -667,7 +702,7 @@ export class IPCHandlers {
     this.register({
       channel: IPCChannel.BOOKMARK_SEARCH,
       handler: async (_event, payload: { query: string; limit?: number }) => {
-        return searchBookmarks(payload.query, payload.limit);
+        return isBookmarkStoreOpen() ? searchBookmarks(payload.query, payload.limit) : [];
       },
       validator: zodValidator(bookmarkSearchSchema),
     });

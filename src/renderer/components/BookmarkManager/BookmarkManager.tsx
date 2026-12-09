@@ -43,6 +43,7 @@ const notifyChanged = () => window.dispatchEvent(new CustomEvent('volary:bookmar
 
 export const BookmarkManager: React.FC<BookmarkManagerProps> = ({ isOpen, onClose }) => {
   const [roots, setRoots] = useState<Bookmark[]>([]);
+  const [locked, setLocked] = useState(false);
   const [selectedFolder, setSelectedFolder] = useState<number>(1);
   const [query, setQuery] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -55,6 +56,8 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({ isOpen, onClos
   const load = useCallback(async () => {
     try {
       const trees = await Promise.all(ROOT_IDS.map((id) => window.volary.bookmarks.getTree(id)));
+      // No roots means the vault is locked: bookmarks live inside it.
+      setLocked(trees.every((t) => !t));
       setRoots(trees.filter(Boolean) as Bookmark[]);
     } catch (e) {
       setError(`Couldn't load bookmarks: ${(e as Error).message}`);
@@ -406,6 +409,22 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({ isOpen, onClos
           <button className="bm-close" onClick={onClose} aria-label="Close bookmark manager">×</button>
         </header>
 
+        {locked ? (
+          <div className="bm-body bm-body--locked">
+            <div className="bm-empty">
+              <p>Your bookmarks are stored in the vault. Unlock it to see and edit them.</p>
+              <button
+                className="bm-btn"
+                onClick={() => {
+                  onClose();
+                  window.dispatchEvent(new CustomEvent('volary:request-unlock'));
+                }}
+              >
+                Unlock vault
+              </button>
+            </div>
+          </div>
+        ) : (
         <div className="bm-body">
           <nav className="bm-sidebar" aria-label="Bookmark folders">
             {folders.map(({ node, depth }) => (
@@ -445,6 +464,7 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({ isOpen, onClos
             )}
           </section>
         </div>
+        )}
       </div>
     </div>
   );

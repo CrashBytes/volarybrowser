@@ -73,9 +73,16 @@ module.exports = merge(common, {
       meta: isDevelopment ? {
         'Content-Security-Policy': {
           'http-equiv': 'Content-Security-Policy',
-          content: "default-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:*; script-src 'self' 'unsafe-inline' 'unsafe-eval'; connect-src 'self' ws://localhost:*; img-src 'self' data: blob: https: http://localhost:*; media-src 'self' blob:;",
+          content: "default-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:*; script-src 'self' 'unsafe-inline' 'unsafe-eval'; connect-src 'self' ws://localhost:* http://localhost:11434 http://127.0.0.1:11434; img-src 'self' data: blob: https: http://localhost:*; media-src 'self' blob:;",
         },
-      } : {},
+      } : {
+        // The UI loads from file://, where the CSP response header from the
+        // main process may not apply; the meta tag always does.
+        'Content-Security-Policy': {
+          'http-equiv': 'Content-Security-Policy',
+          content: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' http://localhost:11434 http://127.0.0.1:11434; object-src 'none'; base-uri 'none';",
+        },
+      },
     }),
 
     // Provide Node.js globals for browser environment
