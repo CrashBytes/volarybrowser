@@ -13,6 +13,9 @@ declare namespace NodeJS {
     HEADLESS?: string;
     VOLARY_DISABLE_GPU?: string;
     VOLARY_USER_DATA_PATH?: string;
+    VOLARY_DEV_PORT?: string;
+    /** package.json version, substituted at build time */
+    VOLARY_VERSION?: string;
   }
 
   /** webpack hot module replacement (development only) */

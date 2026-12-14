@@ -95,7 +95,8 @@ class VolaryBrowser {
       // This helps with About panel but macOS menu bar requires the packaged app's Info.plist
       app.setAboutPanelOptions({
         applicationName: 'Volary Browser',
-        applicationVersion: '0.2.0-alpha',
+        // Substituted from package.json at build time.
+        applicationVersion: process.env.VOLARY_VERSION ?? app.getVersion(),
       });
     }
 
