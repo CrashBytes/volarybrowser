@@ -27,6 +27,16 @@ const isDevelopment = (): boolean => {
 };
 
 /**
+ * Port of the webpack dev server. scripts/dev.sh and the renderer webpack
+ * config read the same VOLARY_DEV_PORT variable, so a second dev session can
+ * run beside the first on another port.
+ */
+const devServerPort = (): number => {
+  const port = Number(process.env['VOLARY_DEV_PORT']);
+  return Number.isInteger(port) && port > 0 && port < 65536 ? port : 3000;
+};
+
+/**
  * Application-wide configuration
  * 
  * Singleton pattern ensures consistent configuration across modules
@@ -130,7 +140,7 @@ class Configuration {
       // Strict CSP: Only allow resources from same origin
       // In production, this should be even more restrictive
       contentSecurityPolicy: isDevelopment()
-        ? "default-src 'self' 'unsafe-inline' 'unsafe-eval'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; img-src 'self' data: blob: https: http://localhost:*; media-src 'self' blob:;"
+        ? "default-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http://localhost:*; media-src 'self' blob:;"
         : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' http://localhost:11434 http://127.0.0.1:11434; object-src 'none'; base-uri 'none'; frame-ancestors 'none';",
       
       enableRemoteModule: false, // DEPRECATED: Remote module is security vulnerability
@@ -138,7 +148,7 @@ class Configuration {
       // Allowed origins for IPC communication (renderer -> main)
       // In production, restrict to specific origins
       allowedOrigins: isDevelopment()
-        ? ['http://localhost:3000', 'http://localhost:8080']
+        ? [`http://localhost:${devServerPort()}`, 'http://localhost:8080']
         : [],
     };
   }
@@ -150,7 +160,7 @@ class Configuration {
    */
   public get devServer(): { port: number; host: string } {
     return {
-      port: 3000,
+      port: devServerPort(),
       host: 'localhost',
     };
   }

@@ -17,6 +17,8 @@ const common = require('./webpack.common');
 
 const rootDir = path.resolve(__dirname, '../..');
 const isDevelopment = process.env.NODE_ENV !== 'production';
+// Same variable scripts/dev.sh and src/main/config.ts read.
+const devPort = Number(process.env.VOLARY_DEV_PORT) || 3000;
 
 module.exports = merge(common, {
   target: 'web',
@@ -38,7 +40,7 @@ module.exports = merge(common, {
   output: {
     path: path.resolve(rootDir, 'dist'),
     filename: '[name].js',
-    publicPath: isDevelopment ? 'http://localhost:3000/' : './',
+    publicPath: isDevelopment ? `http://localhost:${devPort}/` : './',
     globalObject: 'globalThis',
   },
 
@@ -73,7 +75,7 @@ module.exports = merge(common, {
       meta: isDevelopment ? {
         'Content-Security-Policy': {
           'http-equiv': 'Content-Security-Policy',
-          content: "default-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:*; script-src 'self' 'unsafe-inline' 'unsafe-eval'; connect-src 'self' ws://localhost:* http://localhost:11434 http://127.0.0.1:11434; img-src 'self' data: blob: https: http://localhost:*; media-src 'self' blob:;",
+          content: "default-src 'self' 'unsafe-inline' http://localhost:*; script-src 'self' 'unsafe-inline'; connect-src 'self' ws://localhost:* http://localhost:11434 http://127.0.0.1:11434; img-src 'self' data: blob: https: http://localhost:*; media-src 'self' blob:;",
         },
       } : {
         // The UI loads from file://, where the CSP response header from the
@@ -105,7 +107,7 @@ module.exports = merge(common, {
   ],
 
   devServer: {
-    port: 3000,
+    port: devPort,
     hot: true,
     compress: true,
     historyApiFallback: true,
@@ -120,7 +122,13 @@ module.exports = merge(common, {
     },
   },
 
-  devtool: isDevelopment ? 'eval-source-map' : 'source-map',
+  // No eval-based source maps: they force 'unsafe-eval' into the dev CSP,
+  // which trips Electron's insecure-CSP warning.
+  devtool: isDevelopment ? 'cheap-module-source-map' : 'source-map',
+
+  // Dev bundles are unminified (React dev build alone is >1 MiB); size
+  // budgets only mean something for the production build.
+  ...(isDevelopment ? { performance: { hints: false } } : {}),
 
   optimization: {
     splitChunks: {
