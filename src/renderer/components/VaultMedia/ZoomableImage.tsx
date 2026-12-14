@@ -49,7 +49,9 @@ export const ZoomableImage: React.FC<ZoomableImageProps> = ({ src, alt, zoom, on
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (zoom.scale <= 1 || e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    // Capture keeps the drag going outside the frame; if the pointer is
+    // already gone it throws, and the drag still works inside the frame.
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointer gone */ }
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
   };
   const onPointerMove = (e: React.PointerEvent) => {
