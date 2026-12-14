@@ -32,7 +32,7 @@ const isDevelopment = (): boolean => {
  * run beside the first on another port.
  */
 const devServerPort = (): number => {
-  const port = Number(process.env.VOLARY_DEV_PORT);
+  const port = Number(process.env['VOLARY_DEV_PORT']);
   return Number.isInteger(port) && port > 0 && port < 65536 ? port : 3000;
 };
 
