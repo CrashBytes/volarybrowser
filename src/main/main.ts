@@ -99,12 +99,6 @@ class VolaryBrowser {
       });
     }
 
-    // A custom profile folder must be set before config reads userData,
-    // or the database, vault and logs still land in the default profile.
-    if (process.env.VOLARY_USER_DATA_PATH) {
-      app.setPath('userData', process.env.VOLARY_USER_DATA_PATH);
-    }
-
     // Initialize configuration system FIRST (required by all subsystems)
     config.initialize();
     
@@ -634,6 +628,13 @@ class VolaryBrowser {
  * Security: Prevents session confusion and data corruption.
  * UX: Focuses existing window instead of launching duplicate.
  */
+// A custom profile folder must be set before the single-instance lock (which
+// lives in userData) and before config reads userData; otherwise the database,
+// vault and logs land in the default profile and a second profile can't start.
+if (process.env.VOLARY_USER_DATA_PATH) {
+  app.setPath('userData', process.env.VOLARY_USER_DATA_PATH);
+}
+
 const gotTheLock = app.requestSingleInstanceLock();
 
 if (!gotTheLock) {

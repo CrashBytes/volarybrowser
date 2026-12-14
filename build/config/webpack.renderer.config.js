@@ -17,6 +17,8 @@ const common = require('./webpack.common');
 
 const rootDir = path.resolve(__dirname, '../..');
 const isDevelopment = process.env.NODE_ENV !== 'production';
+// Same variable scripts/dev.sh and src/main/config.ts read.
+const devPort = Number(process.env.VOLARY_DEV_PORT) || 3000;
 
 module.exports = merge(common, {
   target: 'web',
@@ -38,7 +40,7 @@ module.exports = merge(common, {
   output: {
     path: path.resolve(rootDir, 'dist'),
     filename: '[name].js',
-    publicPath: isDevelopment ? 'http://localhost:3000/' : './',
+    publicPath: isDevelopment ? `http://localhost:${devPort}/` : './',
     globalObject: 'globalThis',
   },
 
@@ -105,7 +107,7 @@ module.exports = merge(common, {
   ],
 
   devServer: {
-    port: 3000,
+    port: devPort,
     hot: true,
     compress: true,
     historyApiFallback: true,
