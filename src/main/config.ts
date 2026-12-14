@@ -27,6 +27,16 @@ const isDevelopment = (): boolean => {
 };
 
 /**
+ * Port of the webpack dev server. scripts/dev.sh and the renderer webpack
+ * config read the same VOLARY_DEV_PORT variable, so a second dev session can
+ * run beside the first on another port.
+ */
+const devServerPort = (): number => {
+  const port = Number(process.env.VOLARY_DEV_PORT);
+  return Number.isInteger(port) && port > 0 && port < 65536 ? port : 3000;
+};
+
+/**
  * Application-wide configuration
  * 
  * Singleton pattern ensures consistent configuration across modules
@@ -138,7 +148,7 @@ class Configuration {
       // Allowed origins for IPC communication (renderer -> main)
       // In production, restrict to specific origins
       allowedOrigins: isDevelopment()
-        ? ['http://localhost:3000', 'http://localhost:8080']
+        ? [`http://localhost:${devServerPort()}`, 'http://localhost:8080']
         : [],
     };
   }
@@ -150,7 +160,7 @@ class Configuration {
    */
   public get devServer(): { port: number; host: string } {
     return {
-      port: 3000,
+      port: devServerPort(),
       host: 'localhost',
     };
   }
