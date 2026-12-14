@@ -11,6 +11,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './VaultMedia.css';
 import { groupByName } from './media-groups';
+import { carouselOrder, stepIndex } from './media-carousel';
 
 interface MediaEntry {
   id: string;
@@ -44,10 +45,13 @@ export const VaultMedia: React.FC<VaultMediaProps> = ({ isOpen, isUnlocked, onCl
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [viewing, setViewing] = useState<{ entry: MediaEntry; url: string } | null>(null);
   const urlsRef = useRef<Set<string>>(new Set());
+  // Bumped on every viewer change so a slow decrypt can't replace a newer item.
+  const viewSeq = useRef(0);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   const track = (url: string) => { urlsRef.current.add(url); return url; };
   const revokeAll = useCallback(() => {
+    viewSeq.current++;
     for (const u of urlsRef.current) URL.revokeObjectURL(u);
     urlsRef.current.clear();
     setThumbs({});
@@ -98,15 +102,34 @@ export const VaultMedia: React.FC<VaultMediaProps> = ({ isOpen, isUnlocked, onCl
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
-      if (viewing) setViewing(null); else onClose();
+      if (viewing) closeViewer(); else onClose();
     }
   };
 
+  // Viewer-only decrypts (videos, audio, large images) are released as soon
+  // as the viewer moves off them; thumbnails stay for the grid.
+  const releaseViewerUrl = (v: { entry: MediaEntry; url: string } | null) => {
+    if (!v || thumbs[v.entry.id] === v.url) return;
+    URL.revokeObjectURL(v.url);
+    urlsRef.current.delete(v.url);
+  };
+
+  const showViewer = (next: { entry: MediaEntry; url: string } | null) => {
+    setViewing((prev) => {
+      if (prev && prev.url !== next?.url) releaseViewerUrl(prev);
+      return next;
+    });
+  };
+
+  const closeViewer = () => { viewSeq.current++; showViewer(null); };
+
   const openItem = async (item: MediaEntry) => {
+    const seq = ++viewSeq.current;
     const existing = thumbs[item.id];
-    if (existing) { setViewing({ entry: item, url: existing }); return; }
+    if (existing) { showViewer({ entry: item, url: existing }); return; }
     const d = await decrypt(item.id);
-    if (d) setViewing(d); else setError('Could not decrypt this file');
+    if (seq !== viewSeq.current) { releaseViewerUrl(d); return; }
+    if (d) { setError(null); showViewer(d); } else setError('Could not decrypt this file');
   };
 
   const exportItem = async (item: MediaEntry) => {
@@ -120,14 +143,38 @@ export const VaultMedia: React.FC<VaultMediaProps> = ({ isOpen, isUnlocked, onCl
     if (!res.success) { setError('Delete failed'); return; }
     const url = thumbs[item.id];
     if (url) { URL.revokeObjectURL(url); urlsRef.current.delete(url); }
-    if (viewing?.entry.id === item.id) setViewing(null);
+    if (viewing?.entry.id === item.id) closeViewer();
     setItems((list) => list.filter((i) => i.id !== item.id));
   };
 
-  if (!isOpen) return null;
-
   // Only images group by name for now; videos and audio stay under Other.
   const { groups, ungrouped } = groupByName(items, (item) => item.type === 'image');
+  const order = carouselOrder(groups, ungrouped);
+  const viewIndex = viewing ? order.findIndex((i) => i.id === viewing.entry.id) : -1;
+
+  const step = (delta: number) => {
+    const next = stepIndex(order.length, viewIndex, delta);
+    if (next >= 0 && next !== viewIndex) void openItem(order[next]!);
+  };
+
+  // Arrow keys page the viewer. Listen on window: clicking the image moves
+  // focus to <body>, outside the overlay's own key handler.
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  useEffect(() => {
+    if (!viewing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      // A focused video/audio element uses the arrows to seek.
+      if (e.target instanceof HTMLMediaElement) return;
+      e.preventDefault();
+      stepRef.current(e.key === 'ArrowRight' ? 1 : -1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [viewing]);
+
+  if (!isOpen) return null;
 
   const renderGrid = (list: MediaEntry[]) => (
     <ul className="vault-media-grid">
@@ -206,17 +253,34 @@ export const VaultMedia: React.FC<VaultMediaProps> = ({ isOpen, isUnlocked, onCl
       </div>
 
       {viewing && (
-        <div className="vault-media-viewer" onClick={() => setViewing(null)} role="dialog" aria-label={viewing.entry.name}>
+        <div className="vault-media-viewer" onClick={closeViewer} role="dialog" aria-label={viewing.entry.name}>
+          {order.length > 1 && (
+            <button
+              className="vault-media-nav vault-media-nav--prev"
+              onClick={(e) => { e.stopPropagation(); step(-1); }}
+              aria-label="Previous item"
+            >‹</button>
+          )}
           <div className="vault-media-viewer-body" onClick={(e) => e.stopPropagation()}>
-            {viewing.entry.type === 'video' && <video src={viewing.url} controls autoPlay />}
-            {viewing.entry.type === 'audio' && <audio src={viewing.url} controls autoPlay />}
+            {viewing.entry.type === 'video' && <video key={viewing.url} src={viewing.url} controls autoPlay />}
+            {viewing.entry.type === 'audio' && <audio key={viewing.url} src={viewing.url} controls autoPlay />}
             {viewing.entry.type === 'image' && <img src={viewing.url} alt={viewing.entry.name} />}
             <div className="vault-media-viewer-bar">
-              <span>{viewing.entry.name}</span>
+              {viewIndex >= 0 && order.length > 1 && (
+                <span className="vault-media-viewer-pos" aria-live="polite">{viewIndex + 1} / {order.length}</span>
+              )}
+              <span className="vault-media-viewer-name">{viewing.entry.name}</span>
               <button className="vault-media-btn" onClick={() => exportItem(viewing.entry)}>Export</button>
-              <button className="vault-media-btn" onClick={() => setViewing(null)}>Close</button>
+              <button className="vault-media-btn" onClick={closeViewer}>Close</button>
             </div>
           </div>
+          {order.length > 1 && (
+            <button
+              className="vault-media-nav vault-media-nav--next"
+              onClick={(e) => { e.stopPropagation(); step(1); }}
+              aria-label="Next item"
+            >›</button>
+          )}
         </div>
       )}
     </div>
