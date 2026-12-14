@@ -73,6 +73,23 @@
 .vault-media-viewer-body img, .vault-media-viewer-body video { max-width: 92vw; max-height: 80vh; object-fit: contain; }
 .vault-media-viewer-bar { display: flex; align-items: center; gap: 8px; color: #e2e2ea; font-size: 13px; }
 .vault-media-viewer-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vault-media-zoom {
+  overflow: hidden; display: flex; justify-content: center; align-items: center;
+  max-width: 92vw; max-height: 80vh; cursor: zoom-in; touch-action: none;
+}
+.vault-media-zoom--zoomed { cursor: grab; }
+.vault-media-zoom--zoomed:active { cursor: grabbing; }
+.vault-media-zoom img {
+  display: block; max-width: 92vw; max-height: 80vh; object-fit: contain;
+  transform-origin: center center; user-select: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vault-media-zoom:not(:active) img { transition: transform 80ms ease-out; }
+}
+.vault-media-zoom-controls { display: flex; align-items: center; gap: 4px; }
+.vault-media-zoom-controls .vault-media-btn { flex: none; min-width: 32px; }
+.vault-media-zoom-controls .vault-media-btn:disabled { opacity: 0.4; cursor: default; }
+.vault-media-zoom-level { min-width: 44px; text-align: center; color: #9a9ab0; font-variant-numeric: tabular-nums; }
 .vault-media-viewer-pos { flex: none; color: #9a9ab0; font-variant-numeric: tabular-nums; }
 .vault-media-nav {
   position: absolute; top: 50%; transform: translateY(-50%);
