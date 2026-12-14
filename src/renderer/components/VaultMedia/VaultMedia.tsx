@@ -253,15 +253,17 @@ export const VaultMedia: React.FC<VaultMediaProps> = ({ isOpen, isUnlocked, onCl
       </div>
 
       {viewing && (
-        <div className="vault-media-viewer" onClick={closeViewer} role="dialog" aria-label={viewing.entry.name}>
+        <div className="vault-media-viewer" role="dialog" aria-label={viewing.entry.name}>
+          {/* Clicking outside the item closes the viewer; Escape is the keyboard path. */}
+          <div className="vault-media-viewer-backdrop" role="presentation" onClick={closeViewer} />
           {order.length > 1 && (
             <button
               className="vault-media-nav vault-media-nav--prev"
-              onClick={(e) => { e.stopPropagation(); step(-1); }}
+              onClick={() => step(-1)}
               aria-label="Previous item"
             >‹</button>
           )}
-          <div className="vault-media-viewer-body" onClick={(e) => e.stopPropagation()}>
+          <div className="vault-media-viewer-body">
             {viewing.entry.type === 'video' && <video key={viewing.url} src={viewing.url} controls autoPlay />}
             {viewing.entry.type === 'audio' && <audio key={viewing.url} src={viewing.url} controls autoPlay />}
             {viewing.entry.type === 'image' && <img src={viewing.url} alt={viewing.entry.name} />}
@@ -277,7 +279,7 @@ export const VaultMedia: React.FC<VaultMediaProps> = ({ isOpen, isUnlocked, onCl
           {order.length > 1 && (
             <button
               className="vault-media-nav vault-media-nav--next"
-              onClick={(e) => { e.stopPropagation(); step(1); }}
+              onClick={() => step(1)}
               aria-label="Next item"
             >›</button>
           )}

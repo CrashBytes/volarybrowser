@@ -69,13 +69,14 @@
   position: fixed; inset: 0; z-index: 1001; background: rgba(0, 0, 0, 0.85);
   display: flex; align-items: center; justify-content: center;
 }
-.vault-media-viewer-body { max-width: 92vw; max-height: 90vh; display: flex; flex-direction: column; gap: 10px; }
+.vault-media-viewer-backdrop { position: absolute; inset: 0; }
+.vault-media-viewer-body { position: relative; max-width: 92vw; max-height: 90vh; display: flex; flex-direction: column; gap: 10px; }
 .vault-media-viewer-body img, .vault-media-viewer-body video { max-width: 92vw; max-height: 80vh; object-fit: contain; }
 .vault-media-viewer-bar { display: flex; align-items: center; gap: 8px; color: #e2e2ea; font-size: 13px; }
 .vault-media-viewer-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vault-media-viewer-pos { flex: none; color: #9a9ab0; font-variant-numeric: tabular-nums; }
 .vault-media-nav {
-  position: absolute; top: 50%; transform: translateY(-50%);
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 1;
   width: 48px; height: 72px; border: none; border-radius: 8px; cursor: pointer;
   background: rgba(30, 30, 46, 0.7); color: #e2e2ea; font-size: 40px; line-height: 1;
 }
